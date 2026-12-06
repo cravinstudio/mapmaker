@@ -1,0 +1,963 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>OrcaNation Map Maker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800;900&family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
+<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<style>
+:root{
+  --navy:#211C45; --sea:#948CAF; --land:#FCE8E3; --blush:#FDF4F2; --coral:#F07F74;
+  --coral-ink:#B8463B; --ink2:#5B5570; --line:#E8D7D3; --panel:#FFF9F7;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--blush);color:var(--navy);font:14px/1.45 Roboto,system-ui,sans-serif}
+.app{display:flex;height:100vh}
+aside{width:330px;flex:none;overflow-y:auto;background:var(--panel);border-right:1px solid var(--line);padding:22px 20px 40px}
+main{flex:1;min-width:0;display:flex;flex-direction:column}
+h1{font:900 17px/1.2 Montserrat,sans-serif;letter-spacing:.14em;margin:0}
+.sub{margin:6px 0 0;color:var(--ink2);font-size:13px}
+section{border-top:1px solid var(--line);margin-top:18px;padding-top:16px}
+h2{font:800 11px/1 Montserrat,sans-serif;letter-spacing:.18em;text-transform:uppercase;margin:0 0 12px;color:var(--navy)}
+h2 span{color:var(--coral-ink);margin-right:6px}
+label{font-size:13px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.stack{display:flex;flex-direction:column;gap:8px}
+input[type=text],input[type=search],select,textarea{font:inherit;color:var(--navy);background:#fff;border:1.5px solid var(--line);border-radius:10px;padding:8px 10px;min-height:38px;width:100%}
+textarea{resize:vertical;min-height:38px;line-height:1.3}
+input:focus-visible,select:focus-visible,textarea:focus-visible,.btn:focus-visible{outline:2px solid var(--coral);outline-offset:2px}
+.btn{font:700 12.5px/1 Montserrat,sans-serif;letter-spacing:.02em;border:1.5px solid var(--navy);background:transparent;color:var(--navy);border-radius:999px;padding:0 14px;min-height:38px;cursor:pointer;white-space:nowrap}
+.btn:hover{background:#fff}
+.btn.primary{background:var(--navy);color:var(--blush)}
+.btn.primary:hover{background:#352e66}
+.btn.small{min-height:32px;padding:0 11px;font-size:11.5px}
+.btn[disabled]{opacity:.5;cursor:default}
+.tools{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.tools .btn{border-radius:10px;padding:0 10px;text-align:left}
+.tools .btn[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:var(--navy)}
+.check{display:flex;align-items:center;gap:8px;min-height:30px;cursor:pointer}
+.check input{width:17px;height:17px;accent-color:var(--navy)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 10px}
+.seg{display:inline-flex;border:1.5px solid var(--navy);border-radius:999px;overflow:hidden}
+.seg button{font:700 11.5px Montserrat,sans-serif;border:0;background:transparent;color:var(--navy);padding:0 12px;min-height:32px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--navy);color:var(--blush)}
+.hint{font-size:12.5px;color:var(--ink2);margin:8px 0 0}
+.results{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.results button{font:inherit;font-size:12.5px;text-align:left;background:#fff;border:1px solid var(--line);border-radius:8px;padding:7px 9px;cursor:pointer;color:var(--navy)}
+.results button:hover{border-color:var(--coral)}
+.item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
+.item-head{display:flex;align-items:center;gap:8px}
+.badge{width:24px;height:24px;border-radius:50%;background:var(--coral);color:var(--navy);font:900 11px Montserrat,sans-serif;display:flex;align-items:center;justify-content:center;flex:none}
+.badge.dest{background:var(--blush);border:3px solid var(--coral)}
+.badge.start{background:var(--navy);color:var(--blush)}
+input.num-input{width:56px;flex:none;text-align:center;font-weight:700}
+.sizes{display:grid;grid-template-columns:auto minmax(0,1fr) 42px;gap:6px 10px;align-items:center;margin-top:14px;font-size:13px}
+.sizes input[type=range]{width:100%;accent-color:var(--navy);min-height:28px}
+.sizes output{font:700 11.5px Montserrat,sans-serif;text-align:right;color:var(--ink2)}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px}
+.badge.text{background:var(--land);border:1px solid var(--line)}
+.item-title{font:700 12px Montserrat,sans-serif;flex:1}
+.icon-btn{border:0;background:transparent;color:var(--ink2);cursor:pointer;min-width:32px;min-height:32px;border-radius:8px;font-size:18px;line-height:1}
+.icon-btn:hover{background:var(--land);color:var(--navy)}
+.icon-btn[disabled]{opacity:.3;cursor:default;background:transparent}
+.grip{cursor:grab;color:var(--ink2);font-size:16px;line-height:1;padding:4px 2px;user-select:none}
+.item.dragging{opacity:.45}
+.item.drop-target{outline:2px dashed var(--coral);outline-offset:2px}
+.empty{font-size:12.5px;color:var(--ink2);margin:0}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 24px;border-bottom:1px solid var(--line);background:var(--panel);min-height:84px;flex-wrap:wrap}
+.mode-hint{font-size:13px;color:var(--navy)}
+.mode-hint b{font-family:Montserrat,sans-serif;font-weight:800;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--coral-ink);margin-right:8px}
+.stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:24px;position:relative}
+.frame{position:relative;background:var(--sea);box-shadow:0 12px 34px rgba(33,28,69,.2)}
+#map{position:absolute;inset:0}
+#overlay{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.size-note{position:absolute;bottom:4px;right:24px;font-size:12.5px;color:var(--ink2)}
+.foot{font-size:12.5px;color:var(--ink2);margin-top:14px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media (max-width:820px){
+  .app{flex-direction:column;height:auto}
+  aside{width:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .stage{height:70vh;padding:16px}
+  .topbar{padding:12px 16px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <h1>ORCANATION<br>MAP MAKER</h1>
+  <p class="sub">Brand-styled maps for destination brochures. Frame the place, add pins and routes, then download a print-ready PNG for Canva.</p>
+
+  <section aria-labelledby="h-find">
+    <h2 id="h-find"><span>1</span>Find the place</h2>
+    <div class="stack">
+      <label for="preset">Start from a destination</label>
+      <select id="preset"><option value="">Choose…</option></select>
+      <form id="searchForm" class="row" role="search">
+        <label for="q" class="sr">Search for a place</label>
+        <input id="q" type="search" placeholder="Search, or paste coordinates" style="flex:1;width:auto">
+        <button class="btn" type="submit">Search</button>
+      </form>
+      <div id="results" class="results" aria-live="polite"></div>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-frame">
+    <h2 id="h-frame"><span>2</span>Frame</h2>
+    <div class="stack">
+      <label for="frameSel">Map shape</label>
+      <select id="frameSel"></select>
+      <label class="check"><input type="checkbox" id="blob"> Show brochure blob guide (screen only)</label>
+    </div>
+  </section>
+
+  <section aria-labelledby="h-labels">
+    <h2 id="h-labels"><span>3</span>Labels</h2>
+    <div class="grid2" id="layerToggles"></div>
+    <div class="row" style="margin-top:10px">
+      <span style="font-size:13px">Label size</span>
+      <div class="seg" id="labelSize" role="group" aria-label="Label size"></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn small" type="button" id="showHidden">Show hidden labels</button>
+    </div>
+    <p class="hint">Keep it to about 6 labels. Use <b>Hide a label</b> (step 4) to click away clutter.</p>
+  </section>
+
+  <section aria-labelledby="h-mark">
+    <h2 id="h-mark"><span>4</span>Pins &amp; routes</h2>
+    <div class="tools" id="tools" role="group" aria-label="Map tool"></div>
+    <div class="sizes" id="sizeSliders"></div>
+    <h2 style="margin-top:18px">Pins</h2>
+    <div class="stack" id="pinList"></div>
+    <h2 style="margin-top:18px">Routes</h2>
+    <div class="stack" id="routeList"></div>
+  </section>
+
+  <section aria-labelledby="h-export">
+    <h2 id="h-export"><span>5</span>Export</h2>
+    <div class="stack">
+      <label for="fname">File name</label>
+      <input id="fname" type="text" value="destination-map">
+      <label class="check"><input type="checkbox" id="blobExport"> Cut to brochure blob shape (transparent PNG)</label>
+      <p class="hint" id="blobExportNote" style="margin:-4px 0 0" hidden>Available with the “Brochure map zone” shape.</p>
+      <button class="btn primary" type="button" id="exportBtn">Download PNG (print, 2480 px wide)</button>
+      <div class="row">
+        <button class="btn small" type="button" id="saveBtn">Save setup</button>
+        <button class="btn small" type="button" id="openBtn">Open setup</button>
+        <input type="file" id="openFile" accept="application/json,.json" hidden>
+      </div>
+      <div class="row">
+        <button class="btn small" type="button" id="undoBtn">Undo</button>
+        <button class="btn small" type="button" id="clearBtn">Clear pins &amp; routes</button>
+      </div>
+    </div>
+    <p class="foot">The small “© OpenStreetMap” credit is a licence requirement. Keep it visible in the brochure. Map data © OpenMapTiles, © OpenStreetMap contributors. Tiles by OpenFreeMap.</p>
+  </section>
+</aside>
+
+<main>
+  <div class="topbar">
+    <p class="mode-hint" id="modeHint" aria-live="polite"></p>
+    <button class="btn small" type="button" id="finishBtn" hidden>Finish route</button>
+  </div>
+  <div class="stage" id="stage">
+    <div class="frame" id="frame">
+      <div id="map" aria-label="Map canvas"></div>
+      <canvas id="overlay" aria-hidden="true"></canvas>
+    </div>
+    <span class="size-note" id="sizeNote"></span>
+  </div>
+</main>
+</div>
+
+<script>
+(function(){
+const C = {navy:'#211C45', sea:'#948CAF', land:'#FCE8E3', blush:'#FDF4F2', coral:'#F07F74'};
+const STORE = 'orcanation-map-maker-v1';
+const EXPORT_W = 2480;
+
+// Finished maps: choosing one loads its full setup (pins, routes, labels, view). Add more by pasting a saved setup's JSON.
+const READY_MAPS = [
+  ['Rompin & Rawa (OrcaNation route)', {"frame":"brochure","blob":true,"layers":{"islands":true,"towns":true,"villages":false,"sea-names":true,"countries":true,"borders":false,"roads":true,"scale":true},"labelScale":0.85,"pinScale":0.6,"textScale":0.75,"lineScale":0.6,"hidden":[],"pins":[{"id":"msluagw","type":"dest","lngLat":[103.9884812,1.3575574],"label":"Changi Airport","pos":"right","num":"1"},{"id":"g9fakik","type":"dest","lngLat":[101.7145746,3.1559503],"label":"Kuala Lumpur City Centre (KLCC)","pos":"right","num":"1"},{"id":"6dfwyxp","type":"dest","lngLat":[103.33466312831196,2.6234731634132555],"label":"Rompin Rainforest Lodge","pos":"right","num":"2"},{"id":"fhn5fi0","type":"dest","lngLat":[104.0057161,2.151848],"label":"Tanjung Leman Ferry Terminal","pos":"right"},{"id":"jrzb9qk","type":"dest","lngLat":[103.9760795,2.5199363],"label":"Rawa Island","pos":"right"}],"routes":[{"id":"l1tg4ky","kind":"sea","color":"coral","smooth":false,"points":[[101.7145746,3.1559503],[103.33466312831196,2.6234731634132555],[104.0057161,2.151848],[103.9760795,2.5199363]]},{"id":"al2wo6o","kind":"sea","color":"coral","smooth":false,"points":[[103.9884812,1.3575574],[103.33466312831196,2.6234731634132555]]}],"routeKind":"sea","routeColor":"coral","view":{"center":[103.90703734854947,2.167622676674128],"zoom":7.438732492065726},"fname":"rompin-rawa-map","blobExport":true}]
+];
+const PRESETS = [
+  ['Bintan, Indonesia', [104.15,1.2], 8.8],
+  ['Tioman, Malaysia', [104.0,2.6], 9],
+  ['Sedili Besar, Malaysia', [104.05,1.85], 9],
+  ['Rompin, Malaysia', [103.48,2.8], 9],
+  ['Malacca, Malaysia', [102.25,2.2], 9],
+  ['Janda Baik, Malaysia', [101.8,3.25], 9.3],
+  ['Gopeng, Malaysia', [101.17,4.47], 9.3],
+  ['Langkawi, Malaysia', [99.8,6.35], 9.4],
+  ['Kuching, Sarawak', [110.36,1.55], 9],
+  ['Chiang Mai, Thailand', [98.98,18.79], 8],
+  ['Khao Yai, Thailand', [101.37,14.44], 8],
+  ['Pranburi, Thailand', [99.91,12.39], 8.5],
+  ['Northern Vietnam', [105.85,21.03], 6.8],
+  ['Central Vietnam', [108.2,16.05], 7.5],
+  ['Southern Vietnam', [106.2,10.4], 7.5],
+  ['Bali, Indonesia', [115.19,-8.4], 8.8]
+];
+const FRAMES = {
+  brochure: {label:'Brochure map zone (800 × 350)', r:800/350},
+  landscape: {label:'Landscape 3:2', r:3/2},
+  square: {label:'Square', r:1},
+  portrait: {label:'Portrait (A4)', r:210/297}
+};
+const LAYERS = [
+  ['islands','Islands'], ['towns','Cities & towns'], ['villages','Villages'],
+  ['sea-names','Seas & bays'], ['countries','Countries'], ['borders','Borders'],
+  ['roads','Main roads'], ['scale','Scale & north']
+];
+const SYMBOLS = ['countries','towns','villages','islands','sea-names'];
+const NAME = ['coalesce',['get','name:en'],['get','name:latin'],['get','name']];
+const BASE_FILTER = {
+  countries: ['==',['get','class'],'country'],
+  towns: ['in',['get','class'],['literal',['city','town']]],
+  villages: ['in',['get','class'],['literal',['village','hamlet']]],
+  islands: ['in',['get','class'],['literal',['island']]],
+  'sea-names': ['==',['geometry-type'],'Point']
+};
+const BASE_SIZE = {countries:13, towns:13, villages:11, islands:14, 'sea-names':13};
+const TOOLS = [
+  ['move','Move / pan'], ['start','Start point'], ['num','Numbered pin'], ['dest','Destination pin'],
+  ['text','Text label'], ['route','Draw route'], ['hide','Hide a label']
+];
+const HINTS = {
+  move: 'Drag to pan, scroll to zoom. Drag pins or route points to adjust them. Routes attached to a pin move with it.',
+  start: 'Click to place a starting point (navy), e.g. Singapore or Kuala Lumpur. To give several starts the same number, type it in the pin’s Number box.',
+  num: 'Click the map to drop a numbered pin, then type its label in the panel.',
+  dest: 'Click to place the destination pin (ring style).',
+  text: 'Click to place a text-only label, then type it in the panel.',
+  route: 'Click along the way. Clicking near a pin snaps to it, so start each route on its start point. Double-click or press Enter to finish. Esc cancels.',
+  hide: 'Click a map label to hide it.'
+};
+const ROUTE_COLORS = {coral:'#F07F74', navy:'#211C45'};
+const SIZES = [['pinScale','Pin size'], ['textScale','Label text'], ['lineScale','Line width']];
+
+function defaults(){
+  return {
+    frame:'brochure', blob:true,
+    layers:{islands:true, towns:true, villages:false, 'sea-names':true, countries:true, borders:true, roads:false, scale:true},
+    labelScale:1, pinScale:1, textScale:1, lineScale:1, hidden:[], pins:[], routes:[], routeKind:'sea', routeColor:'coral',
+    view:{center:[104.15,1.2], zoom:8.8}, fname:'destination-map'
+  };
+}
+function loadState(s){
+  const st = Object.assign(defaults(), s, {layers:Object.assign(defaults().layers, s.layers||{})});
+  if (s.markScale && s.pinScale === undefined) { st.pinScale = st.textScale = st.lineScale = s.markScale; }
+  delete st.markScale;
+  return st;
+}
+let state = defaults();
+try {
+  const saved = JSON.parse(localStorage.getItem(STORE) || 'null');
+  if (saved && typeof saved === 'object') state = loadState(saved);
+} catch(e) {}
+function save(){ try { localStorage.setItem(STORE, JSON.stringify(state)); } catch(e) {} }
+
+let mode = 'move', drawing = [], mouse = null, dragging = null, undoStack = [];
+const uid = () => Math.random().toString(36).slice(2,9);
+
+function hiddenExpr(){ return ['!',['in',NAME,['literal',state.hidden]]]; }
+function vis(id){ return state.layers[id] ? 'visible' : 'none'; }
+
+function buildStyle(){
+  const sym = (id, font, extra, paint, minzoom) => {
+    const l = {id, type:'symbol', source:'omt', 'source-layer': id==='sea-names' ? 'water_name' : 'place',
+      filter:['all', BASE_FILTER[id], hiddenExpr()],
+      layout:Object.assign({'text-field':NAME, 'text-font':[font], 'text-size':BASE_SIZE[id]*state.labelScale,
+        'text-max-width':8, 'text-padding':4, visibility:vis(id)}, extra),
+      paint:Object.assign({'text-color':C.navy, 'text-halo-color':C.land, 'text-halo-width':1.6}, paint)};
+    if (minzoom) l.minzoom = minzoom;
+    return l;
+  };
+  return {
+    version:8,
+    glyphs:'https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf',
+    sources:{omt:{type:'vector', url:'https://tiles.openfreemap.org/planet'}},
+    layers:[
+      {id:'land', type:'background', paint:{'background-color':C.land}},
+      {id:'water', type:'fill', source:'omt', 'source-layer':'water', paint:{'fill-color':C.sea}},
+      {id:'rivers', type:'line', source:'omt', 'source-layer':'waterway', minzoom:8,
+        paint:{'line-color':C.sea, 'line-width':['interpolate',['linear'],['zoom'],8,0.6,14,2]}},
+      {id:'roads', type:'line', source:'omt', 'source-layer':'transportation',
+        filter:['in',['get','class'],['literal',['motorway','trunk','primary','secondary']]],
+        layout:{'line-cap':'round','line-join':'round', visibility:vis('roads')},
+        paint:{'line-color':'#FFFFFF', 'line-width':['interpolate',['linear'],['zoom'],6,0.6,12,2.6]}},
+      {id:'borders', type:'line', source:'omt', 'source-layer':'boundary',
+        filter:['all',['==',['get','admin_level'],2],['!=',['get','maritime'],1]],
+        layout:{visibility:vis('borders')},
+        paint:{'line-color':C.navy, 'line-opacity':0.35, 'line-width':1.2, 'line-dasharray':[3,2]}},
+      sym('sea-names','Noto Sans Italic', {'text-letter-spacing':0.12}, {'text-halo-width':0, 'text-opacity':0.8}),
+      sym('villages','Noto Sans Regular', {}, {}, 9),
+      sym('towns','Noto Sans Regular', {}, {}),
+      sym('islands','Noto Sans Bold', {'text-transform':'uppercase','text-letter-spacing':0.25}, {}),
+      sym('countries','Noto Sans Bold', {'text-transform':'uppercase','text-letter-spacing':0.3}, {'text-opacity':0.65})
+    ]
+  };
+}
+
+const frame = document.getElementById('frame');
+const stage = document.getElementById('stage');
+const ov = document.getElementById('overlay');
+const map = new maplibregl.Map({
+  container:'map', style:buildStyle(), center:state.view.center, zoom:state.view.zoom,
+  attributionControl:false, preserveDrawingBuffer:true, dragRotate:false, pitchWithRotate:false, maxPitch:0
+});
+map.touchZoomRotate.disableRotation();
+map.keyboard.disableRotation();
+
+function applyLayers(){
+  if (!map.isStyleLoaded()) return;
+  ['roads','borders'].concat(SYMBOLS).forEach(id => map.setLayoutProperty(id, 'visibility', vis(id)));
+  SYMBOLS.forEach(id => {
+    map.setFilter(id, ['all', BASE_FILTER[id], hiddenExpr()]);
+    map.setLayoutProperty(id, 'text-size', BASE_SIZE[id]*state.labelScale);
+  });
+  map.triggerRepaint();
+  document.getElementById('showHidden').textContent = 'Show hidden labels (' + state.hidden.length + ')';
+}
+
+/* ---------- frame & overlay ---------- */
+let dpr = window.devicePixelRatio || 1;
+function layoutFrame(){
+  const st = stage.getBoundingClientRect();
+  const pad = window.innerWidth <= 820 ? 32 : 48;
+  const aw = Math.max(200, st.width - pad), ah = Math.max(160, st.height - pad);
+  const r = FRAMES[state.frame].r;
+  let w = aw, h = w / r;
+  if (h > ah) { h = ah; w = h * r; }
+  frame.style.width = Math.round(w) + 'px';
+  frame.style.height = Math.round(h) + 'px';
+  map.resize();
+  dpr = window.devicePixelRatio || 1;
+  ov.width = Math.round(w * dpr); ov.height = Math.round(h * dpr);
+  document.getElementById('sizeNote').textContent = 'Export: ' + EXPORT_W + ' × ' + Math.round(EXPORT_W / r) + ' px';
+  map.triggerRepaint();
+}
+window.addEventListener('resize', layoutFrame);
+if (window.ResizeObserver) {
+  let lastStage = '';
+  new ResizeObserver(() => {
+    const r = stage.getBoundingClientRect(), key = Math.round(r.width) + 'x' + Math.round(r.height);
+    if (key !== lastStage) { lastStage = key; layoutFrame(); }
+  }).observe(stage);
+}
+
+function base(){ return frame.clientWidth / 800; }
+function units(){ const b = base(); return {b, pin:b*state.pinScale, text:b*state.textScale, line:b*state.lineScale}; }
+const P = ll => map.project(ll);
+
+function haloText(ctx, text, x, y, lw){
+  ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+  ctx.strokeStyle = C.land; ctx.lineWidth = lw; ctx.strokeText(text, x, y);
+  ctx.fillStyle = C.navy; ctx.fillText(text, x, y);
+}
+function pathPts(ctx, pts, smooth){
+  ctx.moveTo(pts[0].x, pts[0].y);
+  if (!smooth || pts.length < 3) { for (let i=1;i<pts.length;i++) ctx.lineTo(pts[i].x, pts[i].y); return; }
+  for (let i=0;i<pts.length-1;i++){
+    const p0 = pts[i-1] || pts[i], p1 = pts[i], p2 = pts[i+1], p3 = pts[i+2] || p2;
+    ctx.bezierCurveTo(p1.x+(p2.x-p0.x)/6, p1.y+(p2.y-p0.y)/6, p2.x-(p3.x-p1.x)/6, p2.y-(p3.y-p1.y)/6, p2.x, p2.y);
+  }
+}
+function strokeRoute(ctx, pts, kind, smooth, lu, color){
+  if (pts.length < 2) return;
+  ctx.save();
+  ctx.beginPath(); pathPts(ctx, pts, smooth);
+  ctx.strokeStyle = ROUTE_COLORS[color] || C.coral; ctx.lineWidth = 3.5*lu; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.setLineDash(kind === 'road' ? [] : [9*lu, 7*lu]);
+  ctx.stroke(); ctx.restore();
+}
+// Pins are numbered automatically in list order. A pin can be given its own number (p.num),
+// e.g. several start points all "1"; automatic numbering then carries on from that number.
+function pinMarks(){
+  const m = {}; let n = 0;
+  state.pins.forEach(p => {
+    if (p.type === 'text') return;
+    const own = (p.num || '').trim();
+    if (own) { m[p.id] = own; const v = parseInt(own, 10); if (!isNaN(v)) n = v; }
+    else m[p.id] = String(++n);
+  });
+  return m;
+}
+function autoMarks(){
+  const m = {}; let n = 0;
+  state.pins.forEach(p => {
+    if (p.type === 'text') return;
+    const own = (p.num || '').trim();
+    m[p.id] = String(n + 1);
+    if (own) { const v = parseInt(own, 10); if (!isNaN(v)) n = v; } else n++;
+  });
+  return m;
+}
+function drawPin(ctx, pin, mark, U){
+  const p = P(pin.lngLat), u = U.pin, t = U.text;
+  let r = 0;
+  ctx.save();
+  if (pin.type !== 'text') {
+    r = pin.type === 'dest' ? 13*u : 11*u;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI*2);
+    if (pin.type === 'num') { ctx.fillStyle = C.coral; ctx.fill(); ctx.lineWidth = 2.5*u; ctx.strokeStyle = C.blush; ctx.stroke(); }
+    else if (pin.type === 'start') { ctx.fillStyle = C.navy; ctx.fill(); ctx.lineWidth = 2.5*u; ctx.strokeStyle = C.blush; ctx.stroke(); }
+    else { ctx.fillStyle = C.blush; ctx.fill(); ctx.lineWidth = 4*u; ctx.strokeStyle = C.coral; ctx.stroke(); }
+    ctx.fillStyle = pin.type === 'start' ? C.blush : C.navy;
+    ctx.font = '900 ' + (13*u) + 'px Montserrat, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(mark, p.x, p.y + 0.5*u);
+  }
+  const lines = (pin.label || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (lines.length) {
+    const fs = (pin.type === 'text' ? 13 : 12.5) * t, lh = fs * 1.2, gap = 6*t;
+    const u = t;
+    ctx.font = '800 ' + fs + 'px Montserrat, sans-serif';
+    ctx.textBaseline = 'middle';
+    let x = p.x, y0 = p.y - (lines.length-1)*lh/2;
+    const pos = pin.type === 'text' ? 'center' : pin.pos;
+    if (pos === 'right') { ctx.textAlign = 'left'; x = p.x + r + gap; }
+    else if (pos === 'left') { ctx.textAlign = 'right'; x = p.x - r - gap; }
+    else if (pos === 'above') { ctx.textAlign = 'center'; y0 = p.y - r - gap - fs/2 - (lines.length-1)*lh; }
+    else if (pos === 'below') { ctx.textAlign = 'center'; y0 = p.y + r + gap + fs/2; }
+    else { ctx.textAlign = 'center'; }
+    lines.forEach((t,i) => haloText(ctx, t, x, y0 + i*lh, 3.6*u));
+  }
+  ctx.restore();
+}
+function niceNum(m){ const p = Math.pow(10, Math.floor(Math.log10(m))); const f = m/p; return (f >= 5 ? 5 : f >= 2 ? 2 : 1) * p; }
+function drawScale(ctx, W, H, u){
+  const c = map.getCenter();
+  const mpp = 40075016.686 * Math.cos(c.lat*Math.PI/180) / (512 * Math.pow(2, map.getZoom()));
+  const m = niceNum(90*u*mpp), len = m / mpp;
+  const x = 18*u, y = state.frame === 'brochure' ? H*0.80 : H - 22*u;
+  ctx.save();
+  ctx.strokeStyle = C.navy; ctx.lineWidth = 2*u; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x+len, y);
+  ctx.moveTo(x, y-5*u); ctx.lineTo(x, y+5*u); ctx.moveTo(x+len, y-5*u); ctx.lineTo(x+len, y+5*u); ctx.stroke();
+  ctx.font = '700 ' + (10*u) + 'px Montserrat, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  haloText(ctx, m >= 1000 ? (m/1000) + ' km' : m + ' m', x + len/2, y + 7*u, 3*u);
+  const ax = x + 6*u, ay = y - 22*u;
+  ctx.beginPath(); ctx.moveTo(ax, ay-12*u); ctx.lineTo(ax+6*u, ay+4*u); ctx.lineTo(ax, ay); ctx.lineTo(ax-6*u, ay+4*u); ctx.closePath();
+  ctx.fillStyle = C.navy; ctx.fill();
+  ctx.textBaseline = 'bottom'; haloText(ctx, 'N', ax, ay - 13*u, 3*u);
+  ctx.restore();
+}
+function drawAttribution(ctx, W, H, u){
+  ctx.save();
+  ctx.font = '500 ' + (8.5*u) + 'px Roboto, sans-serif';
+  ctx.textAlign = 'right';
+  const top = state.frame === 'brochure';
+  ctx.textBaseline = top ? 'top' : 'bottom';
+  ctx.globalAlpha = 0.85;
+  haloText(ctx, '© OpenMapTiles © OpenStreetMap contributors', W - 10*u, top ? 8*u : H - 7*u, 2.5*u);
+  ctx.restore();
+}
+// Blob drawn on a 1200 × 525 grid (same 800:350 ratio as the brochure frame)
+const BLOB_H = 525;
+const BLOB = 'M0,0 H1200 V385 C1120,460 1000,495 870,470 C730,444 640,503 480,511 C320,519 180,474 0,495 Z';
+function drawOverlay(ctx, k, screen){
+  const W = frame.clientWidth, H = frame.clientHeight, U = units(), u = U.b;
+  ctx.save(); ctx.scale(k, k);
+  state.routes.forEach(r => strokeRoute(ctx, r.points.map(P), r.kind, r.smooth, U.line, r.color));
+  if (screen && mode === 'route') {
+    const snap = mouse && snapPin(mouse);
+    if (drawing.length) {
+      const pts = drawing.map(P); if (mouse) pts.push(snap ? P(snap.lngLat) : mouse);
+      strokeRoute(ctx, pts, state.routeKind, true, U.line, state.routeColor);
+      ctx.fillStyle = C.navy; drawing.map(P).forEach(p => { ctx.beginPath(); ctx.arc(p.x, p.y, 4, 0, Math.PI*2); ctx.fill(); });
+    }
+    if (snap) {
+      const p = P(snap.lngLat);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 17*U.pin, 0, Math.PI*2);
+      ctx.setLineDash([4,3]); ctx.lineWidth = 2; ctx.strokeStyle = C.navy; ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  if (screen && mode === 'move') {
+    state.routes.forEach(r => r.points.map(P).forEach(p => {
+      ctx.beginPath(); ctx.arc(p.x, p.y, 4.5, 0, Math.PI*2); ctx.fillStyle = '#fff'; ctx.fill();
+      ctx.lineWidth = 1.5; ctx.strokeStyle = C.navy; ctx.stroke();
+    }));
+  }
+  const marks = pinMarks();
+  state.pins.forEach(p => drawPin(ctx, p, marks[p.id], U));
+  if (state.layers.scale) drawScale(ctx, W, H, u);
+  drawAttribution(ctx, W, H, u);
+  if (screen && state.blob && state.frame === 'brochure') {
+    ctx.save(); ctx.scale(W/1200, H/BLOB_H);
+    const blob = new Path2D(BLOB), outside = new Path2D('M0,0 H1200 V' + BLOB_H + ' H0 Z');
+    outside.addPath(blob);
+    ctx.fillStyle = 'rgba(253,244,242,0.72)'; ctx.fill(outside, 'evenodd');
+    ctx.setLineDash([10,8]); ctx.lineWidth = 2; ctx.strokeStyle = C.coral; ctx.stroke(blob);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+function drawScreen(){
+  const ctx = ov.getContext('2d');
+  ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,ov.width,ov.height);
+  drawOverlay(ctx, dpr, true);
+}
+map.on('render', drawScreen);
+map.on('moveend', () => { const c = map.getCenter(); state.view = {center:[c.lng, c.lat], zoom:map.getZoom()}; save(); });
+map.on('load', () => { applyLayers(); layoutFrame(); });
+if (document.fonts) document.fonts.ready.then(() => map.triggerRepaint());
+
+/* ---------- interaction ---------- */
+function snapshot(){ return JSON.stringify({pins:state.pins, routes:state.routes, hidden:state.hidden}); }
+function pushUndo(){ undoStack.push(snapshot()); if (undoStack.length > 60) undoStack.shift(); }
+function undo(){
+  const s = undoStack.pop(); if (!s) return;
+  Object.assign(state, JSON.parse(s)); applyLayers(); renderLists(); save(); map.triggerRepaint();
+}
+function snapPin(pt){
+  const u = units().pin;
+  let best = null, bd = Math.max(16, 15*u);
+  state.pins.forEach(pin => {
+    if (pin.type === 'text') return;
+    const p = P(pin.lngLat), d = Math.hypot(p.x-pt.x, p.y-pt.y);
+    if (d < bd) { bd = d; best = pin; }
+  });
+  return best;
+}
+const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+function hitTest(pt){
+  const u = units().pin;
+  for (let i = state.pins.length-1; i >= 0; i--) {
+    const p = P(state.pins[i].lngLat);
+    if (Math.hypot(p.x-pt.x, p.y-pt.y) < Math.max(12, 15*u)) return {pin:state.pins[i]};
+  }
+  for (const r of state.routes) for (let i=0;i<r.points.length;i++) {
+    const p = P(r.points[i]);
+    if (Math.hypot(p.x-pt.x, p.y-pt.y) < 9) return {route:r, i};
+  }
+  return null;
+}
+map.on('mousedown', e => {
+  if (mode !== 'move') return;
+  const hit = hitTest(e.point);
+  if (!hit) return;
+  e.preventDefault(); map.dragPan.disable(); pushUndo(); dragging = hit;
+});
+map.on('mousemove', e => {
+  mouse = e.point;
+  if (dragging) {
+    const ll = [e.lngLat.lng, e.lngLat.lat];
+    if (dragging.pin) {
+      // route points attached to this pin travel with it
+      const old = dragging.pin.lngLat;
+      state.routes.forEach(r => r.points.forEach((pt, i) => { if (same(pt, old)) r.points[i] = ll; }));
+      dragging.pin.lngLat = ll;
+    } else dragging.route.points[dragging.i] = ll;
+    map.triggerRepaint(); return;
+  }
+  if (mode === 'move') map.getCanvas().style.cursor = hitTest(e.point) ? 'move' : '';
+  if (mode === 'route' && drawing.length) map.triggerRepaint();
+});
+function endDrag(){ if (!dragging) return; dragging = null; map.dragPan.enable(); save(); }
+map.on('mouseup', endDrag);
+window.addEventListener('mouseup', endDrag);
+
+map.on('click', e => {
+  const ll = [e.lngLat.lng, e.lngLat.lat];
+  if (mode === 'num' || mode === 'dest' || mode === 'text' || mode === 'start') {
+    pushUndo();
+    const pin = {id:uid(), type:mode, lngLat:ll, label:'', pos:'right'};
+    state.pins.push(pin); save(); renderLists(pin.id); map.triggerRepaint();
+  } else if (mode === 'route') {
+    const snap = snapPin(e.point);
+    drawing.push(snap ? snap.lngLat.slice() : ll); document.getElementById('finishBtn').hidden = drawing.length < 2; map.triggerRepaint();
+  } else if (mode === 'hide') {
+    const b = [[e.point.x-6, e.point.y-6],[e.point.x+6, e.point.y+6]];
+    const f = map.queryRenderedFeatures(b, {layers:SYMBOLS.filter(id => state.layers[id])})[0];
+    if (f) {
+      const pr = f.properties, name = pr['name:en'] || pr['name:latin'] || pr.name;
+      if (name && state.hidden.indexOf(name) < 0) { pushUndo(); state.hidden.push(name); applyLayers(); save(); }
+    }
+  }
+});
+map.on('dblclick', e => { if (mode === 'route') { e.preventDefault(); finishRoute(); } });
+
+function finishRoute(){
+  const pts = [];
+  drawing.forEach(ll => {
+    const last = pts[pts.length-1];
+    if (last) { const a = P(last), b = P(ll); if (Math.hypot(a.x-b.x, a.y-b.y) < 4) return; }
+    pts.push(ll);
+  });
+  if (pts.length >= 2) {
+    pushUndo();
+    state.routes.push({id:uid(), kind:state.routeKind, color:state.routeColor, smooth:true, points:pts});
+    save(); renderLists();
+  }
+  drawing = []; document.getElementById('finishBtn').hidden = true; map.triggerRepaint();
+}
+document.getElementById('finishBtn').addEventListener('click', finishRoute);
+document.addEventListener('keydown', e => {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); undo(); return; }
+  if (mode !== 'route' || typing) return;
+  if (e.key === 'Enter') finishRoute();
+  if (e.key === 'Escape') { drawing = []; document.getElementById('finishBtn').hidden = true; map.triggerRepaint(); }
+});
+
+function setMode(m){
+  if (mode === 'route' && m !== 'route' && drawing.length) finishRoute();
+  mode = m;
+  document.querySelectorAll('#tools .btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
+  const label = TOOLS.find(t => t[0] === m)[1];
+  const hint = document.getElementById('modeHint');
+  hint.textContent = '';
+  const b = document.createElement('b'); b.textContent = label; hint.append(b, HINTS[m]);
+  if (m === 'route') {
+    hint.append(' Line: ');
+    const sel = document.createElement('select');
+    sel.style.cssText = 'width:auto;min-height:32px;padding:4px 8px;margin-left:4px';
+    sel.setAttribute('aria-label', 'Route line type');
+    [['sea','Dashed · ferry, boat, flight'],['road','Solid · road']].forEach(([v,t]) => { const o = new Option(t, v); sel.add(o); });
+    sel.value = state.routeKind;
+    sel.addEventListener('change', () => { state.routeKind = sel.value; save(); map.triggerRepaint(); });
+    const col = document.createElement('select');
+    col.style.cssText = sel.style.cssText;
+    col.setAttribute('aria-label', 'Route colour');
+    [['coral','Coral'],['navy','Navy']].forEach(([v,t]) => col.add(new Option(t, v)));
+    col.value = state.routeColor;
+    col.addEventListener('change', () => { state.routeColor = col.value; save(); map.triggerRepaint(); });
+    hint.append(sel, col);
+  }
+  map.getCanvas().style.cursor = m === 'move' ? '' : 'crosshair';
+  if (m === 'route') map.doubleClickZoom.disable(); else map.doubleClickZoom.enable();
+  map.triggerRepaint();
+}
+
+/* ---------- panel ---------- */
+function el(tag, props, kids){ const n = document.createElement(tag); Object.assign(n, props||{}); (kids||[]).forEach(k => n.append(k)); return n; }
+function seg(container, opts, get, set){
+  container.textContent = '';
+  opts.forEach(([v,t]) => {
+    const b = el('button', {type:'button', textContent:t});
+    b.setAttribute('aria-pressed', String(get() === v));
+    b.addEventListener('click', () => { set(v); seg(container, opts, get, set); });
+    container.append(b);
+  });
+}
+let dragFrom = null;
+function movePin(from, to, keepFocus){
+  if (to < 0 || to >= state.pins.length || from === to) return;
+  pushUndo();
+  const [p] = state.pins.splice(from, 1);
+  state.pins.splice(to, 0, p);
+  save(); renderLists(); map.triggerRepaint();
+  if (keepFocus) {
+    const btn = document.querySelectorAll('#pinList .item')[to]?.querySelector(to > from ? '[aria-label^="Move"][aria-label$="down"]' : '[aria-label^="Move"][aria-label$="up"]');
+    if (btn && !btn.disabled) btn.focus();
+  }
+}
+function pinName(pin, marks){
+  return pin.type === 'dest' ? 'Destination pin ' + marks[pin.id]
+    : pin.type === 'start' ? 'Start point ' + marks[pin.id]
+    : pin.type === 'text' ? 'Text label' : 'Pin ' + marks[pin.id];
+}
+function routeEnd(pt, marks){
+  const pin = state.pins.find(p => p.type !== 'text' && same(p.lngLat, pt));
+  if (!pin) return null;
+  const first = (pin.label || '').split('\n')[0].trim();
+  return marks[pin.id] + (first ? ' ' + first : '');
+}
+function renderLists(focusId){
+  const marks = pinMarks(), autos = autoMarks();
+  const pl = document.getElementById('pinList'); pl.textContent = '';
+  if (!state.pins.length) pl.append(el('p', {className:'empty', textContent:'No pins yet. Choose a pin tool and click the map.'}));
+  state.pins.forEach(pin => {
+    const badge = el('span', {className:'badge' + (pin.type === 'text' ? ' text' : pin.type === 'num' ? '' : ' ' + pin.type), textContent: pin.type === 'text' ? 'T' : marks[pin.id]});
+    badge.setAttribute('aria-hidden','true');
+    badge.dataset.pinBadge = pin.id;
+    const title = el('span', {className:'item-title', textContent: pinName(pin, marks)});
+    title.dataset.pinTitle = pin.id;
+    const del = el('button', {type:'button', className:'icon-btn', textContent:'×'});
+    del.setAttribute('aria-label', 'Delete ' + title.textContent);
+    del.addEventListener('click', () => { pushUndo(); state.pins = state.pins.filter(p => p !== pin); save(); renderLists(); map.triggerRepaint(); });
+    const idx = state.pins.indexOf(pin);
+    const up = el('button', {type:'button', className:'icon-btn', textContent:'↑', disabled: idx === 0});
+    up.setAttribute('aria-label', 'Move ' + title.textContent + ' up');
+    up.addEventListener('click', () => movePin(idx, idx - 1, true));
+    const down = el('button', {type:'button', className:'icon-btn', textContent:'↓', disabled: idx === state.pins.length - 1});
+    down.setAttribute('aria-label', 'Move ' + title.textContent + ' down');
+    down.addEventListener('click', () => movePin(idx, idx + 1, true));
+    const grip = el('span', {className:'grip', textContent:'⠿', title:'Drag to reorder'});
+    grip.setAttribute('aria-hidden', 'true');
+    const ta = el('textarea', {rows:1, value:pin.label, placeholder: pin.type === 'text' ? 'Label text (Enter for a new line)' : 'Label (optional, Enter for a new line)'});
+    ta.setAttribute('aria-label', title.textContent + ' label');
+    ta.addEventListener('focus', pushUndo);
+    ta.addEventListener('input', () => { pin.label = ta.value; save(); map.triggerRepaint(); });
+    const item = el('div', {className:'item'}, [el('div', {className:'item-head'}, [grip, badge, title, up, down, del]), ta]);
+    grip.addEventListener('mousedown', () => { item.draggable = true; });
+    grip.addEventListener('mouseup', () => { item.draggable = false; });
+    item.addEventListener('dragstart', e => { dragFrom = idx; item.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(idx)); });
+    item.addEventListener('dragend', () => { item.draggable = false; item.classList.remove('dragging'); pl.querySelectorAll('.drop-target').forEach(n => n.classList.remove('drop-target')); });
+    item.addEventListener('dragover', e => { if (dragFrom === null) return; e.preventDefault(); item.classList.add('drop-target'); });
+    item.addEventListener('dragleave', () => item.classList.remove('drop-target'));
+    item.addEventListener('drop', e => { e.preventDefault(); const from = dragFrom; dragFrom = null; if (from !== null && from !== idx) movePin(from, idx, false); });
+    if (pin.type !== 'text') {
+      const sel = el('select'); sel.setAttribute('aria-label', title.textContent + ' label position');
+      [['right','Label right'],['left','Label left'],['above','Label above'],['below','Label below']].forEach(([v,t]) => sel.add(new Option(t, v)));
+      sel.value = pin.pos;
+      sel.addEventListener('change', () => { pushUndo(); pin.pos = sel.value; save(); map.triggerRepaint(); });
+      const numId = 'num-' + pin.id;
+      const num = el('input', {type:'text', id:numId, value:pin.num || '', placeholder:autos[pin.id], maxLength:3, className:'num-input'});
+      num.dataset.pinNum = pin.id;
+      num.setAttribute('aria-label', title.textContent + ' number. Leave blank to number automatically');
+      num.addEventListener('focus', pushUndo);
+      num.addEventListener('input', () => { pin.num = num.value.trim(); save(); refreshMarks(); map.triggerRepaint(); });
+      item.append(el('div', {className:'row', style:'flex-wrap:nowrap'}, [el('label', {htmlFor:numId, textContent:'Number', style:'flex:none'}), num, sel]));
+    }
+    pl.append(item);
+    if (pin.id === focusId) setTimeout(() => ta.focus(), 0);
+  });
+  renderRoutes(marks);
+}
+// Update numbers in the panel without rebuilding it, so typing in a Number box keeps focus.
+function refreshMarks(){
+  const marks = pinMarks(), autos = autoMarks();
+  state.pins.forEach(pin => {
+    const b = document.querySelector('[data-pin-badge="' + pin.id + '"]'); if (b && pin.type !== 'text') b.textContent = marks[pin.id];
+    const t = document.querySelector('[data-pin-title="' + pin.id + '"]'); if (t) t.textContent = pinName(pin, marks);
+    const n = document.querySelector('[data-pin-num="' + pin.id + '"]'); if (n) n.placeholder = autos[pin.id];
+  });
+  renderRoutes(marks);
+}
+function renderRoutes(marks){
+  const rl = document.getElementById('routeList'); rl.textContent = '';
+  if (!state.routes.length) rl.append(el('p', {className:'empty', textContent:'No routes yet. Choose “Draw route” and click along the way.'}));
+  state.routes.forEach((r, i) => {
+    const a = routeEnd(r.points[0], marks), b = routeEnd(r.points[r.points.length-1], marks);
+    const title = el('span', {className:'item-title'});
+    const sw = el('span', {className:'swatch'}); sw.style.background = ROUTE_COLORS[r.color] || C.coral; sw.setAttribute('aria-hidden','true');
+    title.append(sw, 'Route ' + (i+1) + (a || b ? ' · ' + (a || 'start') + ' → ' + (b || 'end') : ''));
+    const del = el('button', {type:'button', className:'icon-btn', textContent:'×'});
+    del.setAttribute('aria-label', 'Delete route ' + (i+1));
+    del.addEventListener('click', () => { pushUndo(); state.routes = state.routes.filter(x => x !== r); save(); renderLists(); map.triggerRepaint(); });
+    const sel = el('select'); sel.setAttribute('aria-label', 'Route ' + (i+1) + ' line type');
+    [['sea','Dashed · ferry, boat, flight'],['road','Solid · road']].forEach(([v,t]) => sel.add(new Option(t, v)));
+    sel.value = r.kind;
+    sel.addEventListener('change', () => { pushUndo(); r.kind = sel.value; save(); map.triggerRepaint(); });
+    const col = el('select'); col.setAttribute('aria-label', 'Route ' + (i+1) + ' colour');
+    [['coral','Coral'],['navy','Navy']].forEach(([v,t]) => col.add(new Option(t, v)));
+    col.value = r.color || 'coral';
+    col.addEventListener('change', () => { pushUndo(); r.color = col.value; save(); renderLists(); map.triggerRepaint(); });
+    const cb = el('input', {type:'checkbox', checked:r.smooth});
+    cb.addEventListener('change', () => { pushUndo(); r.smooth = cb.checked; save(); map.triggerRepaint(); });
+    const lab = el('label', {className:'check'}, [cb, ' Smooth curve']);
+    rl.append(el('div', {className:'item'}, [el('div', {className:'item-head'}, [title, del]), el('div', {className:'row', style:'flex-wrap:nowrap'}, [sel, col]), lab]));
+  });
+}
+
+function initPanel(){
+  const ps = document.getElementById('preset');
+  if (READY_MAPS.length) {
+    const g = document.createElement('optgroup'); g.label = 'Ready-made maps';
+    READY_MAPS.forEach((r,i) => g.append(new Option(r[0], 'ready-' + i)));
+    ps.append(g);
+  }
+  const g2 = document.createElement('optgroup'); g2.label = 'Just move the map to…';
+  PRESETS.forEach((p,i) => g2.append(new Option(p[0], String(i))));
+  ps.append(g2);
+  ps.addEventListener('change', () => {
+    if (ps.value.startsWith('ready-')) {
+      const r = READY_MAPS[+ps.value.slice(6)];
+      if (state.pins.length || state.routes.length) {
+        if (!confirm('Load “' + r[0] + '”? This replaces the pins and routes you have now. Save setup first if you want to keep them.')) { ps.value = ''; return; }
+      }
+      state = loadState(JSON.parse(JSON.stringify(r[1]))); save(); location.reload(); return;
+    }
+    const p = PRESETS[+ps.value]; if (!p) return;
+    map.flyTo({center:p[1], zoom:p[2], duration:1200});
+    const f = document.getElementById('fname'); f.value = p[0].split(',')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-') + '-map'; state.fname = f.value; save();
+  });
+  document.getElementById('searchForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    const q = document.getElementById('q').value.trim(); const box = document.getElementById('results');
+    if (!q) return;
+    box.textContent = 'Searching…';
+    try {
+      const results = await geocode(q);
+      box.textContent = '';
+      if (!results.length) {
+        box.append(el('p', {className:'empty', textContent:'Not in the map data. Try the nearest town or beach, or paste coordinates from Google Maps: right-click the spot, click the numbers to copy them, then paste them here.'}));
+        return;
+      }
+      results.forEach(r => box.append(resultRow(r)));
+    } catch(err) { box.textContent = 'Search is unavailable right now. Pan and zoom by hand, or paste coordinates.'; }
+  });
+  const fs = document.getElementById('frameSel');
+  Object.keys(FRAMES).forEach(k => fs.add(new Option(FRAMES[k].label, k)));
+  fs.value = state.frame;
+  fs.addEventListener('change', () => { state.frame = fs.value; save(); layoutFrame(); syncBlobExport(); });
+  const be = document.getElementById('blobExport');
+  be.checked = state.blobExport !== false;
+  be.addEventListener('change', () => { state.blobExport = be.checked; save(); });
+  syncBlobExport();
+  const bl = document.getElementById('blob'); bl.checked = state.blob;
+  bl.addEventListener('change', () => { state.blob = bl.checked; save(); map.triggerRepaint(); });
+  const lt = document.getElementById('layerToggles');
+  LAYERS.forEach(([id, t]) => {
+    const cb = el('input', {type:'checkbox', checked:!!state.layers[id]});
+    cb.addEventListener('change', () => { state.layers[id] = cb.checked; save(); applyLayers(); });
+    lt.append(el('label', {className:'check'}, [cb, ' ' + t]));
+  });
+  seg(document.getElementById('labelSize'), [[0.85,'S'],[1,'M'],[1.2,'L']], () => state.labelScale, v => { state.labelScale = v; save(); applyLayers(); });
+  const ss = document.getElementById('sizeSliders');
+  SIZES.forEach(([key, name]) => {
+    const id = 'sz-' + key;
+    const out = el('output', {htmlFor:id, textContent:Math.round(state[key]*100) + '%'});
+    const rng = el('input', {type:'range', id, min:'0.6', max:'1.8', step:'0.05', value:String(state[key])});
+    rng.addEventListener('pointerdown', pushUndo);
+    rng.addEventListener('input', () => { state[key] = +rng.value; out.textContent = Math.round(state[key]*100) + '%'; save(); map.triggerRepaint(); });
+    ss.append(el('label', {htmlFor:id, textContent:name}), rng, out);
+  });
+  document.getElementById('showHidden').addEventListener('click', () => { if (!state.hidden.length) return; pushUndo(); state.hidden = []; save(); applyLayers(); });
+  const tools = document.getElementById('tools');
+  TOOLS.forEach(([m, t]) => { const b = el('button', {type:'button', className:'btn', textContent:t}); b.dataset.mode = m; b.addEventListener('click', () => setMode(m)); tools.append(b); });
+  const fn = document.getElementById('fname'); fn.value = state.fname || 'destination-map';
+  fn.addEventListener('input', () => { state.fname = fn.value; save(); });
+  document.getElementById('undoBtn').addEventListener('click', undo);
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    if (!state.pins.length && !state.routes.length) return;
+    if (!confirm('Remove all pins and routes? You can undo this.')) return;
+    pushUndo(); state.pins = []; state.routes = []; save(); renderLists(); map.triggerRepaint();
+  });
+  document.getElementById('exportBtn').addEventListener('click', exportPNG);
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    download(new Blob([JSON.stringify(state, null, 2)], {type:'application/json'}), slug() + '.json');
+  });
+  document.getElementById('openBtn').addEventListener('click', () => document.getElementById('openFile').click());
+  document.getElementById('openFile').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const s = JSON.parse(await f.text());
+      if (!s || !Array.isArray(s.pins) || !Array.isArray(s.routes)) throw new Error('bad');
+      pushUndo();
+      state = loadState(s);
+      save(); location.reload();
+    } catch(err) { alert('That file is not a Map Maker setup.'); }
+    e.target.value = '';
+  });
+}
+/* ---------- search ---------- */
+const wait = ms => new Promise(r => setTimeout(r, ms));
+let lastCall = 0;
+async function nominatim(q, viewbox){
+  const gap = 1100 - (Date.now() - lastCall); if (gap > 0) await wait(gap); // usage policy: max 1 request per second
+  lastCall = Date.now();
+  let url = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&q=' + encodeURIComponent(q);
+  if (viewbox) url += '&bounded=1&viewbox=' + viewbox.join(',');
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('search ' + res.status);
+  return res.json();
+}
+function nearViewbox(){
+  const b = map.getBounds(), dx = b.getEast() - b.getWest(), dy = b.getNorth() - b.getSouth();
+  const cl = (v, m) => Math.max(-m, Math.min(m, v));
+  return [cl(b.getWest()-dx,180), cl(b.getNorth()+dy,85), cl(b.getEast()+dx,180), cl(b.getSouth()-dy,85)].map(v => v.toFixed(4));
+}
+const GENERIC = /\b(resorts?|beach|club|hotels?|and|the|spa|villas?|camp|lodge|retreat|homestay)\b|&/gi;
+async function geocode(q){
+  const m = q.match(/^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (m) {
+    const lat = +m[1], lon = +m[2];
+    if (Math.abs(lat) <= 90 && Math.abs(lon) <= 180) return [{title:'Pasted coordinates', detail:lat.toFixed(5) + ', ' + lon.toFixed(5), lat, lon, near:true, point:true}];
+  }
+  const out = [], seen = new Set();
+  const add = (list, near) => list.forEach(d => {
+    if (seen.has(d.place_id)) return; seen.add(d.place_id);
+    const parts = d.display_name.split(', ');
+    out.push({title:parts[0], detail:parts.slice(1, 4).join(', '), lat:+d.lat, lon:+d.lon,
+      bbox:d.boundingbox.map(Number), near, point:/^(tourism|amenity|leisure|shop|building|highway)$/.test(d.category)});
+  });
+  const vb = nearViewbox();
+  add(await nominatim(q, vb), true);
+  const stripped = q.replace(GENERIC, ' ').replace(/\s+/g, ' ').trim();
+  if (!out.length && stripped && stripped.toLowerCase() !== q.toLowerCase()) add(await nominatim(stripped, vb), true);
+  if (out.length < 3) add(await nominatim(q), false);
+  return out.slice(0, 7);
+}
+function resultRow(r){
+  const go = el('button', {type:'button'});
+  go.style.flex = '1';
+  go.append(el('strong', {textContent:r.title}), el('br'), el('span', {textContent:(r.near ? 'Near this map · ' : 'Elsewhere · ') + r.detail}));
+  go.addEventListener('click', () => {
+    if (r.bbox && !r.point) map.fitBounds([[r.bbox[2], r.bbox[0]], [r.bbox[3], r.bbox[1]]], {padding:60, maxZoom:12, duration:1200});
+    else map.flyTo({center:[r.lon, r.lat], zoom:Math.max(map.getZoom(), 11), duration:1200});
+  });
+  const pin = el('button', {type:'button', textContent:'+ Pin'});
+  pin.setAttribute('aria-label', 'Add destination pin at ' + r.title);
+  pin.style.cssText = 'flex:none;font-weight:700';
+  pin.addEventListener('click', () => {
+    pushUndo();
+    const p = {id:uid(), type:'dest', lngLat:[r.lon, r.lat], label:r.title === 'Pasted coordinates' ? '' : r.title, pos:'right'};
+    state.pins.push(p); save(); renderLists(p.id); map.triggerRepaint();
+  });
+  return el('div', {className:'row', style:'gap:4px;flex-wrap:nowrap;align-items:stretch'}, [go, pin]);
+}
+function blobExportOn(){ return state.frame === 'brochure' && state.blobExport !== false; }
+function syncBlobExport(){
+  const be = document.getElementById('blobExport'), ok = state.frame === 'brochure';
+  be.disabled = !ok;
+  be.parentElement.style.opacity = ok ? '1' : '0.5';
+  document.getElementById('blobExportNote').hidden = ok;
+}
+function slug(){ return (state.fname || 'destination-map').trim().replace(/[^\w\-]+/g,'-') || 'destination-map'; }
+function download(blob, name){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function exportPNG(){
+  const btn = document.getElementById('exportBtn'), txt = btn.textContent;
+  btn.disabled = true; btn.textContent = 'Rendering…';
+  if (drawing.length) finishRoute();
+  const W = frame.clientWidth, k = EXPORT_W / W;
+  const canSet = typeof map.setPixelRatio === 'function';
+  const old = canSet ? map.getPixelRatio() : dpr;
+  try {
+    if (canSet) map.setPixelRatio(k);
+    const loaded = await new Promise(res => {
+      const t = setTimeout(() => res(false), 20000);
+      map.once('idle', () => { clearTimeout(t); res(true); });
+      map.triggerRepaint();
+    });
+    if (!loaded) throw new Error('map still loading');
+    if (document.fonts) await document.fonts.ready;
+    const mc = map.getCanvas();
+    const out = document.createElement('canvas'); out.width = mc.width; out.height = mc.height;
+    const ctx = out.getContext('2d');
+    ctx.drawImage(mc, 0, 0);
+    drawOverlay(ctx, mc.width / W, false);
+    if (blobExportOn()) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'destination-in';
+      ctx.scale(out.width / 1200, out.height / BLOB_H);
+      ctx.fill(new Path2D(BLOB));
+      ctx.restore();
+    }
+    await new Promise(res => out.toBlob(b => { download(b, slug() + '.png'); res(); }, 'image/png'));
+  } catch(err) {
+    alert('Export failed. Wait for the map to finish loading, then try again.');
+  } finally {
+    if (canSet) map.setPixelRatio(old);
+    btn.disabled = false; btn.textContent = txt;
+  }
+}
+
+initPanel();
+renderLists();
+setMode('move');
+layoutFrame();
+})();
+</script>
+</body>
+</html>
