@@ -96,6 +96,7 @@ input.num-input{width:56px;flex:none;text-align:center;font-weight:700}
   <section aria-labelledby="h-find">
     <h2 id="h-find"><span>1</span>Find the place</h2>
     <div class="stack">
+      <button class="btn" type="button" id="newMapBtn">+ Start a new map</button>
       <label for="preset">Start from a destination</label>
       <select id="preset"><option value="">Choose…</option></select>
       <form id="searchForm" class="row" role="search">
@@ -248,6 +249,10 @@ function defaults(){
     labelScale:1, pinScale:1, textScale:1, lineScale:1, hidden:[], pins:[], routes:[], routeKind:'sea', routeColor:'coral',
     view:{center:[104.15,1.2], zoom:8.8}, fname:'destination-map'
   };
+}
+// A fresh map: default labels, sizes and settings, no pins or routes, at the given view.
+function startNewMap(view, fname){
+  state = defaults(); state.view = view; state.fname = fname; save(); location.reload();
 }
 function loadState(s){
   const st = Object.assign(defaults(), s, {layers:Object.assign(defaults().layers, s.layers||{})});
@@ -764,7 +769,7 @@ function initPanel(){
     READY_MAPS.forEach((r,i) => g.append(new Option(r[0], 'ready-' + i)));
     ps.append(g);
   }
-  const g2 = document.createElement('optgroup'); g2.label = 'Just move the map to…';
+  const g2 = document.createElement('optgroup'); g2.label = 'New map at…';
   PRESETS.forEach((p,i) => g2.append(new Option(p[0], String(i))));
   ps.append(g2);
   ps.addEventListener('change', () => {
@@ -776,8 +781,20 @@ function initPanel(){
       state = loadState(JSON.parse(JSON.stringify(r[1]))); save(); location.reload(); return;
     }
     const p = PRESETS[+ps.value]; if (!p) return;
+    const fname = p[0].split(',')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-') + '-map';
+    if (state.pins.length || state.routes.length) {
+      if (confirm('Start a new ' + p[0].split(',')[0] + ' map?\n\nOK: clear the current pins and routes and start fresh.\nCancel: just move the map and keep your pins.\n\nTip: Save setup first if you want to keep the current map.')) {
+        startNewMap({center:p[1], zoom:p[2]}, fname); return;
+      }
+    }
     map.flyTo({center:p[1], zoom:p[2], duration:1200});
-    const f = document.getElementById('fname'); f.value = p[0].split(',')[0].toLowerCase().replace(/[^a-z0-9]+/g,'-') + '-map'; state.fname = f.value; save();
+    const f = document.getElementById('fname'); f.value = fname; state.fname = f.value; save();
+  });
+  document.getElementById('newMapBtn').addEventListener('click', () => {
+    if ((state.pins.length || state.routes.length) &&
+        !confirm('Start a new blank map?\n\nThis clears the current pins, routes and settings. Save setup first if you want to keep them.')) return;
+    const c = map.getCenter();
+    startNewMap({center:[c.lng, c.lat], zoom:map.getZoom()}, 'destination-map');
   });
   document.getElementById('searchForm').addEventListener('submit', async e => {
     e.preventDefault();
